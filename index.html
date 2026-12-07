@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gemini Ecosystem Canvas — UC Berkeley Student Map (Draft v0.5)</title>
+  <style>
+    :root, [data-theme="light"] {
+      --bg: #f7f8fb;
+      --card: #ffffff;
+      --content: #f1f4f9;
+      --border: #dfe4ee;
+      --card-border: #e8ecf4;
+      --fg: #181c25;
+      --muted: #5c6578;
+      --primary: #1a73e8;
+      --primary-fg: #ffffff;
+      --link: #1967d2;
+      --warning: #c26a00;
+      --success: #137333;
+      --c1: #1a73e8; /* Inside Gemini App - Google Blue */
+      --c2: #0f9d58; /* Gemini Notebook - Emerald */
+      --c3: #e37400; /* Everyday Google - Amber */
+      --c4: #9334e6; /* Creative Studio - Violet */
+      --c5: #00838f; /* Build & Code - Teal */
+      --dot: rgba(92, 101, 120, 0.25);
+      --shadow: 0 8px 24px -10px rgba(24, 28, 37, 0.14);
+      --shadow-lg: 0 18px 40px -12px rgba(24, 28, 37, 0.22);
+      --glass: rgba(255, 255, 255, 0.90);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f1218;
+      --card: #171c26;
+      --content: #1e2432;
+      --border: #2c3547;
+      --card-border: #252d3d;
+      --fg: #eef1f7;
+      --muted: #9aa5ba;
+      --primary: #669df6;
+      --primary-fg: #0b1424;
+      --link: #8ab4f8;
+      --warning: #fbbc04;
+      --success: #81c995;
+      --c1: #669df6;
+      --c2: #5bb974;
+      --c3: #f9ab00;
+      --c4: #c58af9;
+      --c5: #4dd0e1;
+      --dot: rgba(154, 165, 186, 0.24);
+      --shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.45);
+      --shadow-lg: 0 20px 44px -10px rgba(0, 0, 0, 0.65);
+      --glass: rgba(23, 28, 38, 0.90);
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Viewport & Dot Grid */
+    #viewport {
+      position: fixed; inset: 0; overflow: hidden; cursor: grab; touch-action: none;
+      background-color: var(--bg);
+      background-image: radial-gradient(var(--dot) 1.3px, transparent 1.3px);
+      background-size: 28px 28px;
+    }
+    #viewport.is-panning { cursor: grabbing; }
+
+    #world {
+      position: absolute; top: 0; left: 0; width: 2600px; height: 1520px;
+      transform-origin: 0 0; will-change: transform;
+    }
+
+    #strings-svg {
+      position: absolute; inset: 0; width: 2600px; height: 1520px;
+      pointer-events: none; overflow: visible;
+    }
+
+    /* Tints */
+    .tint-1 { background: color-mix(in srgb, var(--c1) 12%, var(--card)); border-color: color-mix(in srgb, var(--c1) 42%, transparent); color: var(--c1); }
+    .tint-2 { background: color-mix(in srgb, var(--c2) 12%, var(--card)); border-color: color-mix(in srgb, var(--c2) 42%, transparent); color: var(--c2); }
+    .tint-3 { background: color-mix(in srgb, var(--c3) 12%, var(--card)); border-color: color-mix(in srgb, var(--c3) 42%, transparent); color: var(--c3); }
+    .tint-4 { background: color-mix(in srgb, var(--c4) 12%, var(--card)); border-color: color-mix(in srgb, var(--c4) 42%, transparent); color: var(--c4); }
+    .tint-5 { background: color-mix(in srgb, var(--c5) 12%, var(--card)); border-color: color-mix(in srgb, var(--c5) 42%, transparent); color: var(--c5); }
+    .tint-warn { background: color-mix(in srgb, var(--warning) 14%, var(--card)); border-color: color-mix(in srgb, var(--warning) 48%, transparent); color: var(--warning); }
+    .tint-primary { background: color-mix(in srgb, var(--primary) 13%, var(--card)); border-color: color-mix(in srgb, var(--primary) 45%, transparent); color: var(--primary); }
+
+    /* Zones */
+    .zone-frame {
+      position: absolute; border-radius: 22px; border: 1.5px dashed var(--border);
+      pointer-events: none; transition: opacity 0.2s ease;
+    }
+    .zone-header {
+      padding: 10px 16px; display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; border-bottom: 1px solid transparent;
+    }
+    .zone-title-wrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .zone-num {
+      font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700;
+      padding: 2px 8px; border-radius: 6px; border: 1px solid transparent; flex-shrink: 0;
+    }
+    .zone-title { font-size: 14px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .zone-sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .window-dots { display: flex; align-items: center; gap: 5px; margin-right: 4px; }
+    .window-dot { width: 10px; height: 10px; border-radius: 999px; }
+
+    /* Nodes */
+    .canvas-node {
+      position: absolute; border-radius: 15px; background: var(--card);
+      border: 1.5px solid var(--border); box-shadow: var(--shadow);
+      cursor: pointer; touch-action: none;
+      transition: box-shadow 0.16s ease, border-color 0.16s ease, opacity 0.2s ease;
+    }
+    .canvas-node:hover {
+      border-color: var(--primary);
+      box-shadow: 0 10px 26px -8px color-mix(in srgb, var(--primary) 30%, transparent);
+      z-index: 20;
+    }
+    .canvas-node.is-dragging { cursor: grabbing; z-index: 40; box-shadow: var(--shadow-lg); }
+    .canvas-node.is-selected {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 26%, transparent), var(--shadow);
+      z-index: 25;
+    }
+    .canvas-node.is-workflow-active {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--primary) 25%, transparent);
+      z-index: 22;
+    }
+    .canvas-node.is-dimmed { opacity: 0.27; }
+
+    .node-inner { padding: 12px; display: flex; flex-direction: column; gap: 6px; }
+    .node-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .node-icon {
+      width: 28px; height: 28px; border-radius: 8px; border: 1px solid transparent;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .node-titles { min-width: 0; }
+    .node-name { font-size: 13px; font-weight: 650; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .node-sub { font-size: 12px; color: var(--muted); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+    .node-desc {
+      font-size: 12px; color: var(--muted); line-height: 1.38; margin: 0;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .step-bubble {
+      position: absolute; top: -12px; left: -12px; width: 26px; height: 26px; border-radius: 999px;
+      background: var(--primary); color: var(--primary-fg); font-size: 12px; font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      border: 2px solid var(--bg); box-shadow: var(--shadow);
+    }
+    .polish-tag {
+      position: absolute; top: -10px; right: 10px; font-size: 11.5px; font-weight: 650;
+      padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; box-shadow: var(--shadow);
+    }
+
+    @keyframes flowDash {
+      from { stroke-dashoffset: 28; }
+      to { stroke-dashoffset: 0; }
+    }
+    .workflow-string { stroke-dasharray: 8 6; animation: flowDash 0.85s linear infinite; }
+
+    /* HUD */
+    .hud-glass {
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    .top-hud {
+      position: fixed; top: 12px; left: 12px; right: 12px; z-index: 30;
+      pointer-events: none; display: flex; flex-direction: column; gap: 8px;
+    }
+    .top-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .brand-pill {
+      pointer-events: auto; border-radius: 16px; padding: 8px 14px;
+      display: flex; align-items: center; gap: 10px; max-width: 460px; min-width: 0;
+    }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 11px; border: 1px solid transparent;
+      display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .brand-title-row { display: flex; align-items: center; gap: 8px; }
+    .brand-title { font-size: 14px; font-weight: 650; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .draft-pill { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+    .brand-sub { font-size: 12px; color: var(--muted); margin: 2px 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .top-actions { pointer-events: auto; display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .btn {
+      font-family: inherit; font-size: 12px; font-weight: 600; color: var(--fg);
+      border-radius: 12px; padding: 8px 12px; cursor: pointer; display: inline-flex;
+      align-items: center; gap: 6px; transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .btn:hover { border-color: var(--primary); }
+    .dot-ind { width: 8px; height: 8px; border-radius: 999px; display: inline-block; }
+
+    .workflow-bar {
+      pointer-events: auto; display: flex; align-items: center; gap: 6px;
+      overflow-x: auto; padding-bottom: 2px;
+    }
+    .wf-label {
+      border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600;
+      color: var(--muted); white-space: nowrap; flex-shrink: 0;
+    }
+    .wf-pill {
+      font-family: inherit; border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 600;
+      color: var(--fg); white-space: nowrap; cursor: pointer; flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .wf-pill:hover { border-color: var(--primary); }
+    .wf-pill.active { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+
+    /* Polish Banner */
+    #polish-banner {
+      display: none; position: fixed; top: 112px; left: 12px; z-index: 30;
+      max-width: 440px; border-radius: 16px; padding: 12px 14px; font-size: 12px;
+      line-height: 1.45; pointer-events: auto; box-shadow: var(--shadow-lg);
+    }
+    #polish-banner.show { display: block; }
+
+    /* Workflow Toast */
+    #workflow-toast {
+      display: none; position: fixed; top: 108px; left: 50%; transform: translateX(-50%);
+      z-index: 30; width: calc(100% - 24px); max-width: 560px; border-radius: 16px;
+      padding: 10px 14px; border-color: var(--primary);
+    }
+    #workflow-toast.show { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .wf-next-btn {
+      font-family: inherit; font-size: 12px; font-weight: 650; border: none;
+      background: var(--primary); color: var(--primary-fg); padding: 7px 12px;
+      border-radius: 10px; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+
+    /* Bottom Controls */
+    .zoom-controls {
+      position: fixed; bottom: 12px; left: 12px; z-index: 30;
+      border-radius: 13px; padding: 4px; display: flex; align-items: center; gap: 4px;
+    }
+    .icon-btn {
+      font-family: inherit; width: 28px; height: 28px; border-radius: 8px; border: none;
+      background: transparent; color: var(--fg); font-size: 15px; font-weight: 600;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .icon-btn:hover { background: var(--content); }
+    .text-btn {
+      font-family: inherit; font-size: 12px; font-weight: 600; border: none;
+      background: transparent; color: var(--fg); padding: 5px 8px; border-radius: 8px; cursor: pointer;
+    }
+    .text-btn:hover { background: var(--content); }
+    .zoom-readout {
+      font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: var(--muted); min-width: 44px; text-align: center;
+    }
+    .sep { width: 1px; height: 16px; background: var(--border); margin: 0 2px; }
+
+    /* Cluster Nav */
+    #cluster-nav {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 30;
+      border-radius: 15px; padding: 4px; display: flex; align-items: center; gap: 2px;
+      max-width: 52vw; overflow-x: auto;
+    }
+
+    /* Minimap */
+    #minimap-wrap {
+      position: fixed; bottom: 12px; right: 12px; z-index: 30;
+      border-radius: 16px; padding: 8px;
+    }
+    .minimap-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 4px; padding: 0 2px; }
+    #minimap-svg {
+      display: block; border-radius: 8px; background: var(--bg);
+      border: 1px solid var(--card-border); cursor: crosshair;
+    }
+
+    /* Inspector Drawer */
+    #inspector-drawer {
+      position: fixed; top: 104px; right: 12px; width: 356px; max-height: calc(100vh - 178px);
+      z-index: 40; border-radius: 18px; display: flex; flex-direction: column;
+      transform: translateX(118%); transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+      box-shadow: var(--shadow-lg);
+    }
+    #inspector-drawer.open { transform: translateX(0); }
+    #inspector-drawer * { user-select: text; -webkit-user-select: text; }
+    .insp-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 12px 16px; border-bottom: 1px solid var(--card-border); flex-shrink: 0;
+    }
+    .insp-body {
+      padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; font-size: 13px;
+    }
+    .insp-label { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 4px; }
+    .insp-box { padding: 12px; border-radius: 12px; background: var(--content); border: 1px solid var(--card-border); }
+    .chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-btn {
+      font-family: inherit; font-size: 12px; padding: 5px 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--fg);
+      cursor: pointer; transition: border-color 0.14s ease;
+    }
+    .chip-btn:hover { border-color: var(--primary); }
+
+    /* Responsive adjustments */
+    @media (max-width: 1024px) {
+      #cluster-nav { display: none; }
+    }
+    @media (max-width: 768px) {
+      #minimap-wrap, .hide-sm { display: none !important; }
+      .brand-sub { display: none; }
+      #inspector-drawer {
+        top: auto; bottom: 0; left: 0; right: 0; width: 100%; max-height: 75vh;
+        border-radius: 20px 20px 0 0; transform: translateY(110%);
+      }
+      #inspector-drawer.open { transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- INFINITE SPATIAL CANVAS -->
+  <div id="viewport" aria-label="Interactive Gemini Ecosystem Canvas">
+    <div id="world">
+      <div id="zones-layer"></div>
+      <svg id="strings-svg" viewBox="0 0 2600 1520" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow-workflow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
+          </marker>
+          <marker id="arrow-handoff" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+            <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted)" opacity="0.7" />
+          </marker>
+        </defs>
+        <g id="svg-primary-strings"></g>
+        <g id="svg-handoff-strings"></g>
+        <g id="svg-workflow-strings"></g>
+      </svg>
+      <div id="nodes-layer"></div>
+    </div>
+  </div>
+
+  <!-- FLOATING TOP HUD -->
+  <header class="top-hud">
+    <div class="top-row">
+      <div class="brand-pill hud-glass">
+        <div class="brand-icon tint-primary">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/>
+          </svg>
+        </div>
+        <div style="min-width:0">
+          <div class="brand-title-row">
+            <h1 class="brand-title">Gemini Ecosystem Canvas</h1>
+            <span class="draft-pill tint-warn hide-sm">Draft v0.5 · Berkeley Concept</span>
+          </div>
+          <p class="brand-sub">Scroll/drag to explore · Click any node · Drag cards to tug the strings</p>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="toggle-handoffs-btn" type="button" class="btn hud-glass hide-sm" title="Toggle dotted cross-tool handoff strings">
+          <span id="handoffs-dot" class="dot-ind" style="background:var(--primary)"></span>
+          <span>Cross-Strings</span>
+        </button>
+
+        <button id="toggle-polish-btn" type="button" class="btn hud-glass" title="Show notes flagged for Google team to verify & polish">
+          <span class="dot-ind" style="background:var(--warning)"></span>
+          <span>Google Polish Notes</span>
+        </button>
+
+        <button id="theme-btn" type="button" class="btn hud-glass" title="Toggle Light / Dark theme" aria-label="Toggle theme">
+          <span id="theme-label">Dark</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="workflow-bar no-scrollbar">
+      <div class="wf-label hud-glass">Trace a student workflow:</div>
+      <div id="workflow-pills" style="display:flex;gap:6px"></div>
+      <button id="clear-workflow-btn" type="button" class="wf-pill hud-glass" style="display:none;color:var(--link)">Clear path ✕</button>
+    </div>
+  </header>
+
+  <!-- GOOGLE POLISH CONTEXT BANNER -->
+  <div id="polish-banner" class="tint-warn" style="border:1.5px solid color-mix(in srgb, var(--warning) 48%, transparent)">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+      <strong style="color:var(--warning);text-transform:uppercase;letter-spacing:0.03em">Concept Note for Google Campus Team</strong>
+      <button id="close-polish-banner" type="button" style="background:none;border:none;color:var(--fg);cursor:pointer;font-weight:700">✕</button>
+    </div>
+    <div style="color:var(--fg)">
+      <strong>Goal:</strong> Help Berkeley students see everything around Gemini beyond the chat box. Cards tagged <strong>Polish</strong> flag places where Google's team can confirm exact <code>@berkeley.edu</code> vs. Student AI Pro tiers, current branding/links, and add official visuals so we can share it unofficially on campus.
+    </div>
+  </div>
+
+  <!-- ACTIVE WORKFLOW TOAST -->
+  <div id="workflow-toast" class="hud-glass">
+    <div style="min-width:0">
+      <div id="wf-toast-title" style="font-size:12.5px;font-weight:700;color:var(--primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></div>
+      <div id="wf-toast-sub" style="font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px"></div>
+    </div>
+    <button id="wf-next-step-btn" type="button" class="wf-next-btn">Step 1 →</button>
+  </div>
+
+  <!-- BOTTOM-LEFT ZOOM CONTROLS -->
+  <div class="zoom-controls hud-glass">
+    <button id="zoom-out-btn" type="button" class="icon-btn" title="Zoom out">−</button>
+    <span id="zoom-readout" class="zoom-readout">100%</span>
+    <button id="zoom-in-btn" type="button" class="icon-btn" title="Zoom in">+</button>
+    <div class="sep"></div>
+    <button id="fit-btn" type="button" class="text-btn" title="Fit entire map">Fit All</button>
+    <button id="reset-layout-btn" type="button" class="text-btn hide-sm" style="color:var(--muted)" title="Reset dragged cards">Reset</button>
+  </div>
+
+  <!-- BOTTOM-CENTER REGION NAV -->
+  <nav id="cluster-nav" class="hud-glass no-scrollbar" aria-label="Jump to neighborhood"></nav>
+
+  <!-- BOTTOM-RIGHT MINIMAP -->
+  <div id="minimap-wrap" class="hud-glass">
+    <div class="minimap-head"><span>Map</span><span>Click to pan</span></div>
+    <svg id="minimap-svg" width="184" height="108" viewBox="0 0 2600 1520">
+      <g id="minimap-zones"></g>
+      <g id="minimap-strings"></g>
+      <g id="minimap-dots"></g>
+      <rect id="minimap-viewport" x="0" y="0" width="800" height="500" rx="24"
+        fill="color-mix(in srgb, var(--primary) 12%, transparent)"
+        stroke="var(--primary)" stroke-width="26" />
+    </svg>
+  </div>
+
+  <!-- SLIDE-IN NODE INSPECTOR -->
+  <aside id="inspector-drawer" class="hud-glass">
+    <div class="insp-head">
+      <span id="insp-badge" class="draft-pill" style="overflow:hidden;text-overflow:ellipsis"></span>
+      <div style="display:flex;gap:6px;flex-shrink:0">
+        <button id="insp-center-btn" type="button" class="chip-btn">Focus</button>
+        <button id="insp-close-btn" type="button" class="chip-btn" aria-label="Close">✕</button>
+      </div>
+    </div>
+    <div id="insp-body" class="insp-body"></div>
+  </aside>
+
+  <script>
+    const WORLD_W = 2600;
+    const WORLD_H = 1520;
+
+    const ZONES = [
+      { id: "inside-app", num: "01", title: "Inside the Gemini App", sub: "gemini.google.com — built-in modes inside ONE app (not separate websites!)", x: 70, y: 70, w: 985, h: 590, colorVar: "var(--c1)", tint: "tint-1", isAppWindow: true },
+      { id: "study-companion", num: "02", title: "Dedicated Study Companion", sub: "notebook.google.com — grounded strictly in YOUR sources", x: 1145, y: 95, w: 365, h: 270, colorVar: "var(--c2)", tint: "tint-2" },
+      { id: "everyday-google", num: "03", title: "Built Into Everyday Google", sub: "Workspace, Chrome & Search — zero tab-switching", x: 1625, y: 75, w: 875, h: 465, colorVar: "var(--c3)", tint: "tint-3" },
+      { id: "creative-studio", num: "04", title: "Creative & Design Studio", sub: "Google Labs — Veo video, visual remixing & UI design", x: 95, y: 905, w: 850, h: 485, colorVar: "var(--c4)", tint: "tint-4" },
+      { id: "build-code", num: "05", title: "Build, Code & Data Science", sub: "CS, Data 8/100, research labs, Cal Hacks & full-stack shipping", x: 1515, y: 855, w: 980, h: 575, colorVar: "var(--c5)", tint: "tint-5" },
+      { id: "accounts", num: "ID", title: "Which Account Do I Use?", sub: "Biggest campus confusion — click either path to highlight tools", x: 1020, y: 1105, w: 455, h: 295, colorVar: "var(--warning)", tint: "tint-warn" }
+    ];
+
+    const ICONS = {
+      star: `<path d="M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2L12 2Z"/>`,
+      chat: `<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>`,
+      canvas: `<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/>`,
+      search: `<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>`,
+      grad: `<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>`,
+      gem: `<polygon points="6 3 18 3 22 9 12 22 2 9 6 3"/>`,
+      mic: `<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/>`,
+      bot: `<rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/>`,
+      palette: `<circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.6-.7 1.6-1.6 0-.4-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.6-10-8.6z"/>`,
+      book: `<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>`,
+      grid: `<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>`,
+      video: `<polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/>`,
+      globe: `<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>`,
+      film: `<rect x="2" y="2" width="20" height="20" rx="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/>`,
+      layers: `<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>`,
+      layout: `<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/>`,
+      code: `<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>`,
+      cpu: `<rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/>`,
+      rocket: `<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/>`,
+      flame: `<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>`,
+      git: `<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/>`,
+      shield: `<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>`,
+      key: `<circle cx="7.5" cy="15.5" r="5.5"/><path d="M21 2l-9.6 9.6"/><path d="M15.5 7.5l3 3L22 7l-3-3"/>`
+    };
+
+    const INITIAL_NODES = [
+      { id: "core", kind: "core", zone: null, x: 1175, y: 725, w: 265, h: 126, icon: "star", name: "Google Gemini", badge: "Ecosystem Core", where: "1 AI engine → 5 neighborhoods → 21 tools", shortDesc: "Most students only know the chat box. Follow the strings out to see everything around it.", whatItDoes: "Gemini is Google's frontier multimodal model family powering not just a single chat site, but specialized modes inside the Gemini app, source-grounded study notebooks, Google Workspace, Chrome, creative studios, and agentic developer platforms.", berkeleyUse: "Start from the colored string that matches what you're doing today — studying, writing, designing, or shipping code.", access: "@berkeley.edu (bConnected) + Personal Google AI Pro Student Plan", accountTags: ["acct-berkeley", "acct-pro"], reviewNote: "Ideal center anchor for a visual 1-page campus handout or hosted interactive map." },
+
+      // Zone 1: Inside Gemini App
+      { id: "gemini-chat", kind: "product", zone: "inside-app", x: 785, y: 340, w: 230, h: 108, icon: "chat", name: "Gemini Chat", badge: "App Front Door", where: "gemini.google.com · iOS / Android", shortDesc: "Main entry point — upload whiteboard photos, PDFs, or switch into the 7 modes on the left.", whatItDoes: "Your starting point for multimodal Q&A, brainstorming, photo/PDF uploads, and launching specialized modes right from the prompt toolbar.", berkeleyUse: "Snap a photo of a messy whiteboard derivation after discussion section and turn it into clean LaTeX.", access: "bConnected & Personal (Free / AI Pro)", accountTags: ["acct-berkeley", "acct-pro"], reviewNote: null },
+      { id: "deep-research", kind: "product", zone: "inside-app", x: 110, y: 155, w: 215, h: 104, icon: "search", name: "Deep Research", badge: "In-App Agent", where: "Gemini App → Deep Research chip", shortDesc: "Autonomously reads dozens of web sources and builds a cited report.", whatItDoes: "Plans a multi-step web search, browses dozens to hundreds of live pages over several minutes, cross-checks claims, and writes a structured cited brief exportable to Docs or Canvas.", berkeleyUse: "Kickstart a seminar literature scan, analyze a market for a Haas case comp, or compare research labs.", access: "Free (limited) · Higher limits on AI Pro Student", accountTags: ["acct-pro"], reviewNote: "Verify current Deep Research limits on bConnected baseline vs. AI Pro Student." },
+      { id: "canvas", kind: "product", zone: "inside-app", x: 355, y: 155, w: 215, h: 104, icon: "canvas", name: "Canvas", badge: "In-App Workspace", where: "Gemini App → Canvas chip", shortDesc: "Side-by-side editor for essays, study guides & live interactive code.", whatItDoes: "Opens a dedicated document/code workspace next to chat. Highlight any paragraph to tighten tone, expand arguments, or live-preview interactive HTML/React study apps.", berkeleyUse: "Draft & revise an R1A/R1B essay section-by-section, then export straight into Google Docs.", access: "bConnected & Personal", accountTags: ["acct-berkeley", "acct-pro"], reviewNote: "Confirm 1-click export to Docs & Canvas interactive app sharing on @berkeley.edu." },
+      { id: "guided-learning", kind: "product", zone: "inside-app", x: 600, y: 155, w: 215, h: 104, icon: "grad", name: "Guided Learning", badge: "Study Tutor", where: "Gemini App → Learn chip", shortDesc: "Step-by-step Socratic tutor — builds understanding instead of dumping answers.", whatItDoes: "Breaks hard concepts into bite-sized steps, quizzes your intuition along the way, and adapts to your pace so you actually master problem sets.", berkeleyUse: "Work through EECS 16A linear algebra, Chem 1A, or Econ 100A graphs step-by-step without spoiling solutions.", access: "bConnected & Personal", accountTags: ["acct-berkeley", "acct-pro"], reviewNote: "Highlight strongly for students & professors — great ethical AI learning story." },
+      { id: "gems-skills", kind: "product", zone: "inside-app", x: 110, y: 330, w: 215, h: 104, icon: "gem", name: "Gems & Skills", badge: "Custom Bots", where: "Gemini App → Gem Manager", shortDesc: "Reusable mini-Geminis with saved instructions, rubrics & files.", whatItDoes: "Save custom personas + reference files (rubrics, style guides, syllabi) as reusable Gems, or trigger modular Skills for repeat workflows without re-prompting.", berkeleyUse: "Build a 'Behavioral Interview Coach', 'Club Sponsorship Polisher', or 'Spanish Practice Partner' Gem.", access: "bConnected & Personal", accountTags: ["acct-berkeley", "acct-pro"], reviewNote: "Confirm preferred campus naming ('Gems' vs. 'Gems & Skills') and shared class Gems." },
+      { id: "gemini-live", kind: "product", zone: "inside-app", x: 370, y: 330, w: 215, h: 104, icon: "mic", name: "Gemini Live", badge: "Voice + Camera", where: "Gemini Mobile & Web → Live icon", shortDesc: "Real-time, interruptible voice & camera conversation hands-free.", whatItDoes: "Talk naturally out loud, interrupt mid-sentence, share your screen, or point your phone camera at notes, circuits, or slides for live verbal explanations.", berkeleyUse: "Run realistic voice mock interviews or quiz yourself hands-free walking across Memorial Glade.", access: "Free & AI Pro (Mobile + Web)", accountTags: ["acct-berkeley", "acct-pro"], reviewNote: null },
+      { id: "nano-lyria", kind: "product", zone: "inside-app", x: 130, y: 505, w: 230, h: 104, icon: "palette", name: "Nano Banana & Lyria", badge: "Image & Music", where: "Gemini App → Create Image / Music", shortDesc: "High-control photo/graphic edits (Nano Banana) & custom tracks (Lyria).", whatItDoes: "Create graphics, perform precision edits on existing photos (swap backgrounds, refine layouts), or compose original background music right inside Gemini.", berkeleyUse: "Make Sproul tabling flyers, clean up a LinkedIn headshot, or score a class presentation video.", access: "Free (limited) · Higher limits on AI Pro", accountTags: ["acct-pro"], reviewNote: "Confirm public naming (Nano Banana / Imagen / Lyria) Google wants featured on campus." },
+      { id: "agent-mode", kind: "product", zone: "inside-app", x: 420, y: 505, w: 225, h: 104, icon: "bot", name: "Agent Mode", badge: "Multi-Step Tasks", where: "Gemini App → Agent / Tasks", shortDesc: "Plans & executes multi-step workflows across connected apps & web.", whatItDoes: "Give a high-level goal and Gemini maps steps, checks connected Workspace/Calendar context, and handles multi-step tasks while confirming key actions with you.", berkeleyUse: "Coordinate group project logistics across Drive, Gmail & Calendar, or automate repetitive web research.", access: "AI Pro Student / Eligible Tiers", accountTags: ["acct-pro"], reviewNote: "Confirm exact Agent Mode eligibility on student personal vs. EDU accounts." },
+
+      // Zone 2: Gemini Notebook
+      { id: "gemini-notebook", kind: "product", zone: "study-companion", x: 1185, y: 185, w: 285, h: 130, icon: "book", name: "Gemini Notebook", aka: "formerly NotebookLM", badge: "Student Favorite", where: "notebook.google.com", shortDesc: "Upload slides, syllabi & PDFs → grounded Q&A, Audio Overviews, flashcards, slides & code execution.", whatItDoes: "The #1 tool students wish they discovered freshman year. Grounded strictly in YOUR uploaded sources with clickable citations — generates podcast-style Audio Overviews, study guides, quizzes, mind maps, slide decks, and runs Python data analysis on uploaded files.", berkeleyUse: "Drop an entire semester of lecture slides + readings into one Notebook before finals and listen to an Audio Overview on BART.", access: "bConnected (Core) · Expanded limits on AI Pro Student", accountTags: ["acct-berkeley", "acct-pro"], reviewNote: "Keep '(formerly NotebookLM)' visible — tons of students still recognize the old name first." },
+
+      // Zone 3: Everyday Google
+      { id: "hub-everyday", kind: "hub", zone: "everyday-google", x: 1655, y: 265, w: 185, h: 86, icon: "grid", name: "Everyday Google", badge: "Layer 03 Hub", where: "Built into apps you already open daily", shortDesc: "Workspace, Vids, Chrome & Search.", whatItDoes: "You don't always need to open a separate AI website — Gemini is embedded directly inside Google Workspace, Chrome, and Google Search.", berkeleyUse: "Use right inside bDrive/Docs/Slides and while reading papers in Chrome.", access: "Varies by bConnected vs. Personal AI Pro", accountTags: ["acct-berkeley", "acct-pro"], reviewNote: null },
+      { id: "workspace-gemini", kind: "product", zone: "everyday-google", x: 1925, y: 145, w: 245, h: 110, icon: "grid", name: "Gemini in Workspace", badge: "Docs · Sheets · Slides", where: "Sparkle icon in Docs, Sheets, Slides, Gmail, Drive & Meet", shortDesc: "Side-panel AI inside your files, spreadsheets, decks, inbox & Meet calls.", whatItDoes: "Edit essays in Docs, build formulas & analyze datasets in Sheets, design Slides, summarize Drive folders & Gmail threads, and take automatic Meet notes.", berkeleyUse: "Summarize a messy club Google Drive folder of 20 docs into a clean officer transition memo.", access: "AI Pro Student (Personal) · Check bConnected Edu tier", accountTags: ["acct-berkeley", "acct-pro"], reviewNote: "HIGH PRIORITY: Confirm whether @berkeley.edu currently has Workspace side-panel Gemini or requires AI Pro Edu / personal Student Pro." },
+      { id: "google-vids", kind: "product", zone: "everyday-google", x: 2225, y: 145, w: 235, h: 110, icon: "video", name: "Google Vids", badge: "Doc-to-Video", where: "vids.google.com · Drive → New", shortDesc: "Turn a Doc or prompt into a storyboarded presentation video.", whatItDoes: "AI video editor native to Google Workspace — generates scripts, storyboards, voiceovers, and scenes directly from Drive files.", berkeleyUse: "Convert a capstone report or startup pitch doc into a crisp 2-minute demo video in 15 minutes.", access: "Workspace / AI Pro", accountTags: ["acct-pro"], reviewNote: null },
+      { id: "gemini-chrome", kind: "product", zone: "everyday-google", x: 1925, y: 365, w: 245, h: 110, icon: "globe", name: "Gemini in Chrome", badge: "Reads Open Tabs", where: "Chrome toolbar Gemini icon", shortDesc: "Summarizes & compares open articles, PDFs & tabs with zero copy-paste.", whatItDoes: "Reads the webpage or multiple tabs you're viewing in Chrome — explain dense jargon, synthesize readings, or generate quick practice checks on the spot.", berkeleyUse: "Open 5 arXiv papers or 4 internship postings in Chrome tabs and ask Gemini to compare them side-by-side.", access: "Chrome (Signed-in Google account)", accountTags: ["acct-berkeley", "acct-pro"], reviewNote: null },
+      { id: "search-ai-mode", kind: "product", zone: "everyday-google", x: 2225, y: 365, w: 235, h: 110, icon: "search", name: "Search AI Mode", badge: "Deep Web Search", where: "google.com/aimode · Search tab", shortDesc: "Conversational multi-part AI search with parallel web fan-out.", whatItDoes: "Breaks complex questions into parallel sub-queries across the live web with multimodal text/voice/image follow-ups.", berkeleyUse: "Compare Berkeley apartment neighborhoods, dig into policy debates with citations, or plan student travel.", access: "Free (Google Search)", accountTags: ["acct-berkeley", "acct-pro"], reviewNote: null },
+
+      // Zone 4: Creative Studio
+      { id: "hub-creative", kind: "hub", zone: "creative-studio", x: 720, y: 1090, w: 195, h: 86, icon: "film", name: "Creative Studio", badge: "Layer 04 Hub", where: "Google Labs (Flow, Whisk, Stitch)", shortDesc: "Dedicated visual, video & UI creation.", whatItDoes: "Standalone generative design tools powered by Veo, Imagen, and Gemini for creators, clubs, designers, and filmmakers.", berkeleyUse: "Level up club promos, hackathon UI mockups, and creative projects.", access: "Personal Gmail (Google Labs · Credits w/ AI Pro)", accountTags: ["acct-pro"], reviewNote: null },
+      { id: "google-flow", kind: "product", zone: "creative-studio", x: 135, y: 985, w: 230, h: 106, icon: "film", name: "Google Flow", badge: "Veo Filmmaking", where: "labs.google · Flow web & mobile", shortDesc: "AI video & filmmaking studio powered by Veo and Imagen.", whatItDoes: "Generate cinematic video clips with Veo, maintain character/scene consistency, blend visual assets, and edit shots conversationally.", berkeleyUse: "Create a recruitment hype video for a Berkeley org, film prototypes, or product launch trailers.", access: "Personal Gmail (Veo credits via AI Pro)", accountTags: ["acct-pro"], reviewNote: null },
+      { id: "google-whisk", kind: "product", zone: "creative-studio", x: 410, y: 985, w: 230, h: 106, icon: "layers", name: "Whisk", badge: "Visual Remix", where: "labs.google/fx/tools/whisk", shortDesc: "Prompt with images instead of words — mix Subject + Scene + Style.", whatItDoes: "Drop in reference images for subject, scene, and artistic style to generate cohesive concept art, posters, and visual moodboards instantly.", berkeleyUse: "Explore concert poster styles, hackathon merch concepts, or architecture/design moodboards.", access: "Free (Google Labs · Personal Gmail)", accountTags: ["acct-pro"], reviewNote: null },
+      { id: "google-stitch", kind: "product", zone: "creative-studio", x: 270, y: 1210, w: 235, h: 106, icon: "layout", name: "Stitch", badge: "Prompt-to-UI", where: "stitch.withgoogle.com · Labs", shortDesc: "Turn text prompts or sketches into clean web/mobile UI mockups.", whatItDoes: "Rapid UI/UX ideation tool from Google Labs — generate interface variants quickly and carry designs straight into frontend engineering.", berkeleyUse: "Mock up a clean app interface before a Cal Hacks build or Berkeley Innovation design sprint.", access: "Free (Google Labs · Personal Gmail)", accountTags: ["acct-pro"], reviewNote: null },
+
+      // Zone 5: Build & Code
+      { id: "hub-code", kind: "hub", zone: "build-code", x: 1550, y: 1090, w: 195, h: 86, icon: "code", name: "Build & Code", badge: "Layer 05 Hub", where: "Colab, AI Studio, Antigravity, Firebase, Jules", shortDesc: "Data science, APIs & agentic engineering.", whatItDoes: "Google's developer and data science stack — from cloud Python notebooks to API keys, full-stack browser IDEs, and autonomous coding agents.", berkeleyUse: "Core stack for EECS, Data Science, research labs, startups, and Cal Hacks.", access: "Generous free tiers (Personal Gmail / GitHub)", accountTags: ["acct-berkeley", "acct-pro"], reviewNote: null },
+      { id: "google-colab", kind: "product", zone: "build-code", x: 1825, y: 925, w: 240, h: 106, icon: "cpu", name: "Google Colab", badge: "Python & ML", where: "colab.research.google.com", shortDesc: "Cloud Jupyter notebooks with free GPUs, Gemini coding & MCP.", whatItDoes: "Zero-setup cloud Python & ML notebooks with built-in Gemini code generation, traceback debugging, data science agents, and MCP integrations.", berkeleyUse: "Run Data 8 / Data 100 notebooks, train CS 182 / 189 PyTorch models, or clean research lab datasets.", access: "Free (bConnected & Personal)", accountTags: ["acct-berkeley", "acct-pro"], reviewNote: null },
+      { id: "ai-studio", kind: "product", zone: "build-code", x: 2135, y: 925, w: 245, h: 106, icon: "key", name: "Google AI Studio", badge: "API & Playground", where: "aistudio.google.com", shortDesc: "Test frontier Gemini models, multimodal prompts & grab free API keys.", whatItDoes: "Developer sandbox to test system prompts, long videos/PDFs, structured JSON outputs, and grab ready-to-run Python/JS Gemini API keys in seconds.", berkeleyUse: "Wire Gemini into a hackathon backend in 5 minutes or run batch research evaluations.", access: "Free API tier (Personal Google Account)", accountTags: ["acct-pro"], reviewNote: "Great spot for Google to drop any student Gemini API hackathon credit link." },
+      { id: "antigravity", kind: "product", zone: "build-code", x: 1825, y: 1100, w: 240, h: 106, icon: "rocket", name: "Google Antigravity", badge: "Agent IDE & CLI", where: "Antigravity IDE & CLI", shortDesc: "Agent-first coding platform for planning, building & verifying full apps.", whatItDoes: "Google's flagship agentic developer environment (consolidating older individual Code Assist extensions) for orchestrating multi-file edits, terminal runs, and browser checks.", berkeleyUse: "Build complex semester software projects, research repos, or startup MVPs with multi-agent workflows.", access: "Developer Platform (Check student limits)", accountTags: ["acct-pro"], reviewNote: "Confirm preferred student onboarding link & current tier wording for Antigravity." },
+      { id: "firebase-studio", kind: "product", zone: "build-code", x: 2135, y: 1100, w: 245, h: 106, icon: "flame", name: "Firebase Studio", badge: "Full-Stack Web", where: "studio.firebase.google.com", shortDesc: "Browser AI workspace that builds & deploys web apps with Auth + DB.", whatItDoes: "Go from prompt to a deployed full-stack app in Chrome — natively wired to Cloud Firestore, Firebase Auth, and live hosting.", berkeleyUse: "Launch a club portal, class web app, or Cal Hacks demo without fighting Docker or cloud infra.", access: "Free starter tier (Personal Gmail)", accountTags: ["acct-pro"], reviewNote: null },
+      { id: "jules", kind: "product", zone: "build-code", x: 1980, y: 1275, w: 245, h: 106, icon: "git", name: "Jules", badge: "Async GitHub Agent", where: "jules.google", shortDesc: "Works on your GitHub repo in the background and opens tested PRs.", whatItDoes: "Connect a GitHub repo and assign a bug fix, test suite, or refactor — Jules clones it in a cloud VM, runs tests, and opens a pull request while you're in lecture.", berkeleyUse: "Delegate unit tests, docs, or refactors on a group CS project repo between classes.", access: "Free tier · Higher limits on AI Pro", accountTags: ["acct-pro"], reviewNote: null },
+
+      // Zone 6: Accounts
+      { id: "acct-berkeley", kind: "account", zone: "accounts", x: 1045, y: 1185, w: 195, h: 165, icon: "shield", name: "@berkeley.edu", badge: "bConnected EDU", where: "Click to highlight campus-safe tools", shortDesc: "UC privacy contract (no public training; P3 approved). Best for classwork & labs.", whatItDoes: "Your official UC Berkeley bConnected Workspace login. Prompts are protected under UC's enterprise contract with Google (not used to train public models; approved up to P3 medium-sensitivity data). Some Labs or Pro add-ons may be restricted on EDU domains.", berkeleyUse: "Always use @berkeley.edu for lecture PDFs, unpublished research notes, and course Docs — and check your syllabus policy first!", access: "Included for all active UC Berkeley students", reviewNote: "Confirm current UC Berkeley Google AI Pro Edu availability & exact EDU feature matrix." },
+      { id: "acct-pro", kind: "account", zone: "accounts", x: 1258, y: 1185, w: 195, h: 165, icon: "star", name: "AI Pro Student", badge: "Personal Gmail", where: "gemini.google.com/students", shortDesc: "1-yr free US student trial (SheerID). Full Pro limits, Deep Research, Flow & dev stack.", whatItDoes: "Eligible US college students (18+) can verify via SheerID on a personal Google account for 1 year free of Google AI Pro: frontier models, higher Deep Research & Notebook limits, personal Workspace Gemini, Flow/Veo credits, and expanded Google One storage.", berkeleyUse: "Use for personal study prep, recruiting/interviews, Deep Research, creative media, and hackathons. Do NOT put restricted UC lab data on consumer accounts.", access: "Free 1-year student trial (Personal Gmail + SheerID)", reviewNote: "Verify current promo expiration dates, storage size, and exact student SheerID link." }
+    ];
+
+    const PRIMARY_EDGES = [
+      { from: "core", to: "gemini-chat", color: "var(--c1)", weight: 3 },
+      { from: "core", to: "gemini-notebook", color: "var(--c2)", weight: 3 },
+      { from: "core", to: "hub-everyday", color: "var(--c3)", weight: 3 },
+      { from: "core", to: "hub-creative", color: "var(--c4)", weight: 3 },
+      { from: "core", to: "hub-code", color: "var(--c5)", weight: 3 },
+      { from: "core", to: "acct-berkeley", color: "var(--warning)", weight: 2, dashed: true },
+      { from: "core", to: "acct-pro", color: "var(--warning)", weight: 2, dashed: true },
+      { from: "gemini-chat", to: "deep-research", color: "var(--c1)", weight: 2 },
+      { from: "gemini-chat", to: "canvas", color: "var(--c1)", weight: 2 },
+      { from: "gemini-chat", to: "guided-learning", color: "var(--c1)", weight: 2 },
+      { from: "gemini-chat", to: "gems-skills", color: "var(--c1)", weight: 2 },
+      { from: "gemini-chat", to: "gemini-live", color: "var(--c1)", weight: 2 },
+      { from: "gemini-chat", to: "nano-lyria", color: "var(--c1)", weight: 2 },
+      { from: "gemini-chat", to: "agent-mode", color: "var(--c1)", weight: 2 },
+      { from: "hub-everyday", to: "workspace-gemini", color: "var(--c3)", weight: 2 },
+      { from: "hub-everyday", to: "google-vids", color: "var(--c3)", weight: 2 },
+      { from: "hub-everyday", to: "gemini-chrome", color: "var(--c3)", weight: 2 },
+      { from: "hub-everyday", to: "search-ai-mode", color: "var(--c3)", weight: 2 },
+      { from: "hub-creative", to: "google-flow", color: "var(--c4)", weight: 2 },
+      { from: "hub-creative", to: "google-whisk", color: "var(--c4)", weight: 2 },
+      { from: "hub-creative", to: "google-stitch", color: "var(--c4)", weight: 2 },
+      { from: "hub-code", to: "google-colab", color: "var(--c5)", weight: 2 },
+      { from: "hub-code", to: "ai-studio", color: "var(--c5)", weight: 2 },
+      { from: "hub-code", to: "antigravity", color: "var(--c5)", weight: 2 },
+      { from: "hub-code", to: "firebase-studio", color: "var(--c5)", weight: 2 },
+      { from: "hub-code", to: "jules", color: "var(--c5)", weight: 2 }
+    ];
+
+    const HANDOFF_EDGES = [
+      { from: "deep-research", to: "gemini-notebook", label: "Sources → Notebook" },
+      { from: "gemini-notebook", to: "canvas", label: "Synthesis → Draft" },
+      { from: "canvas", to: "workspace-gemini", label: "Export → Docs" },
+      { from: "gemini-notebook", to: "workspace-gemini", label: "Import Drive / Slides" },
+      { from: "gemini-chrome", to: "gemini-notebook", label: "Web readings → Sources" },
+      { from: "nano-lyria", to: "google-flow", label: "Visuals + Audio → Film" },
+      { from: "workspace-gemini", to: "google-vids", label: "Doc → Narrated Video" },
+      { from: "google-stitch", to: "firebase-studio", label: "UI Design → Live App" },
+      { from: "ai-studio", to: "antigravity", label: "API Key → Agent Build" },
+      { from: "antigravity", to: "jules", label: "Repo → Async PRs" },
+      { from: "google-colab", to: "ai-studio", label: "Data → Model Eval" }
+    ];
+
+    const WORKFLOWS = [
+      { id: "midterm", label: "Midterm Cram", title: "Cramming for a Midterm", sub: "Upload slides → ground flashcards & Audio Overview → step-by-step practice → hands-free voice quiz", path: ["gemini-notebook", "guided-learning", "gemini-live"] },
+      { id: "paper", label: "Research Paper", title: "Writing a Research Paper", sub: "Scan web debates → ground strictly in your PDFs → draft side-by-side → polish in Google Docs", path: ["deep-research", "gemini-notebook", "canvas", "workspace-gemini"] },
+      { id: "hackathon", label: "CS / Hackathon", title: "CS Project or Cal Hacks Build", sub: "Mock UI in Stitch → grab Gemini API in AI Studio → build in Antigravity/Firebase → ship PRs via Jules", path: ["google-stitch", "ai-studio", "antigravity", "jules"] },
+      { id: "data", label: "Data Science / Lab", title: "Data 8 / 100 & Research Labs", sub: "Read papers in Chrome → synthesize notes in Notebook → run Python/GPUs in Colab → prototype APIs", path: ["gemini-chrome", "gemini-notebook", "google-colab", "ai-studio"] },
+      { id: "creative", label: "Club Promo / Video", title: "Club Deck, Flyer & Hype Video", sub: "Remix visuals in Whisk → generate flyers/music → animate in Flow → package deck/video in Vids", path: ["google-whisk", "nano-lyria", "google-flow", "google-vids"] },
+      { id: "recruiting", label: "Recruiting Prep", title: "Internships & Interviews", sub: "Compare roles in Chrome → build a Resume Coach Gem → polish outreach in Gmail → mock interview Live", path: ["gemini-chrome", "gems-skills", "workspace-gemini", "gemini-live"] }
+    ];
+
+    let nodes = INITIAL_NODES.map(n => ({ ...n }));
+    const nodeMap = () => Object.fromEntries(nodes.map(n => [n.id, n]));
+    let cam = { x: 0, y: 0, scale: 0.55 };
+    let animFrame = null;
+
+    let state = {
+      selectedId: null,
+      hoveredId: null,
+      activeWorkflowId: null,
+      workflowWalkIdx: 0,
+      activeAccountId: null,
+      showHandoffs: true,
+      showPolish: false
+    };
+
+    const viewport = document.getElementById("viewport");
+    const world = document.getElementById("world");
+    const zonesLayer = document.getElementById("zones-layer");
+    const nodesLayer = document.getElementById("nodes-layer");
+    const svgPrimary = document.getElementById("svg-primary-strings");
+    const svgHandoff = document.getElementById("svg-handoff-strings");
+    const svgWorkflow = document.getElementById("svg-workflow-strings");
+
+    function applyCamera() {
+      world.style.transform = `translate3d(${cam.x}px, ${cam.y}px, 0) scale(${cam.scale})`;
+      const gridStep = Math.max(12, 28 * cam.scale);
+      viewport.style.backgroundSize = `${gridStep}px ${gridStep}px`;
+      viewport.style.backgroundPosition = `${cam.x % gridStep}px ${cam.y % gridStep}px`;
+      document.getElementById("zoom-readout").textContent = `${Math.round(cam.scale * 100)}%`;
+      updateMinimapViewport();
+    }
+
+    function animateCameraTo(targetX, targetY, targetScale, duration = 420) {
+      if (animFrame) cancelAnimationFrame(animFrame);
+      const sx = cam.x, sy = cam.y, ss = cam.scale;
+      const t0 = performance.now();
+      function tick(now) {
+        const t = Math.min(1, (now - t0) / duration);
+        const e = 1 - Math.pow(1 - t, 3);
+        cam.x = sx + (targetX - sx) * e;
+        cam.y = sy + (targetY - sy) * e;
+        cam.scale = ss + (targetScale - ss) * e;
+        applyCamera();
+        if (t < 1) animFrame = requestAnimationFrame(tick);
+      }
+      animFrame = requestAnimationFrame(tick);
+    }
+
+    function fitBounds(minX, minY, maxX, maxY, pad = 70, animate = true) {
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      const topSafe = 112;
+      const bottomSafe = 68;
+      const availW = Math.max(200, vw - pad * 2);
+      const availH = Math.max(200, vh - topSafe - bottomSafe - pad);
+      const scale = Math.max(0.24, Math.min(1.18, Math.min(availW / (maxX - minX), availH / (maxY - minY))));
+      const tx = vw / 2 - ((minX + maxX) / 2) * scale;
+      const ty = topSafe + (vh - topSafe - bottomSafe) / 2 - ((minY + maxY) / 2) * scale;
+      if (animate) animateCameraTo(tx, ty, scale);
+      else { cam = { x: tx, y: ty, scale }; applyCamera(); }
+    }
+
+    function fitAll(animate = true) { fitBounds(55, 55, 2520, 1450, 32, animate); }
+
+    function focusZone(zoneId) {
+      const z = ZONES.find(item => item.id === zoneId);
+      if (!z) { fitAll(true); return; }
+      fitBounds(z.x - 30, z.y - 30, z.x + z.w + 30, z.y + z.h + 30, 48, true);
+    }
+
+    function focusNode(nodeId, desiredScale = 0.96) {
+      const n = nodes.find(item => item.id === nodeId);
+      if (!n) return;
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      const drawerOffset = vw > 768 && state.selectedId ? 175 : 0;
+      const scale = Math.max(0.65, Math.min(1.15, desiredScale));
+      animateCameraTo((vw - drawerOffset) / 2 - (n.x + n.w / 2) * scale, vh / 2 - (n.y + n.h / 2) * scale + 24, scale, 380);
+    }
+
+    function fitWorkflow(wf) {
+      const map = nodeMap();
+      const pts = wf.path.map(id => map[id]).filter(Boolean);
+      if (!pts.length) return;
+      fitBounds(
+        Math.min(...pts.map(n => n.x)) - 70,
+        Math.min(...pts.map(n => n.y)) - 70,
+        Math.max(...pts.map(n => n.x + n.w)) + 70,
+        Math.max(...pts.map(n => n.y + n.h)) + 70,
+        64, true
+      );
+    }
+
+    function zoomAtPoint(factor, sx, sy) {
+      const next = Math.max(0.24, Math.min(2.0, cam.scale * factor));
+      const r = next / cam.scale;
+      cam.x = sx - (sx - cam.x) * r;
+      cam.y = sy - (sy - cam.y) * r;
+      cam.scale = next;
+      applyCamera();
+    }
+
+    function getBestAnchors(a, b) {
+      const acx = a.x + a.w / 2, acy = a.y + a.h / 2;
+      const bcx = b.x + b.w / 2, bcy = b.y + b.h / 2;
+      const dx = bcx - acx, dy = bcy - acy;
+      if (Math.abs(dx) * 0.85 > Math.abs(dy)) {
+        return { ax: dx > 0 ? a.x + a.w : a.x, ay: acy, bx: dx > 0 ? b.x : b.x + b.w, by: bcy, orient: "h" };
+      }
+      return { ax: acx, ay: dy > 0 ? a.y + a.h : a.y, bx: bcx, by: dy > 0 ? b.y : b.y + b.h, orient: "v" };
+    }
+
+    function makeCurvePath(a, b, sag = 0) {
+      const { ax, ay, bx, by, orient } = getBestAnchors(a, b);
+      const dx = bx - ax, dy = by - ay;
+      const tension = Math.min(180, Math.max(48, Math.hypot(dx, dy) * 0.42));
+      let c1x, c1y, c2x, c2y;
+      if (orient === "h") {
+        const dir = dx >= 0 ? 1 : -1;
+        c1x = ax + dir * tension; c1y = ay + sag;
+        c2x = bx - dir * tension; c2y = by + sag;
+      } else {
+        const dir = dy >= 0 ? 1 : -1;
+        c1x = ax + sag; c1y = ay + dir * tension;
+        c2x = bx + sag; c2y = by - dir * tension;
+      }
+      return {
+        d: `M ${ax} ${ay} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${bx} ${by}`,
+        ax, ay, bx, by,
+        mx: 0.125 * ax + 0.375 * c1x + 0.375 * c2x + 0.125 * bx,
+        my: 0.125 * ay + 0.375 * c1y + 0.375 * c2y + 0.125 * by
+      };
+    }
+
+    function getZoneColor(id) { const z = ZONES.find(i => i.id === id); return z ? z.colorVar : "var(--primary)"; }
+    function getZoneTint(id) { const z = ZONES.find(i => i.id === id); return z ? z.tint : "tint-primary"; }
+
+    function renderZones() {
+      zonesLayer.innerHTML = ZONES.map(z => `
+        <div class="zone-frame" style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px;border-color:color-mix(in srgb, ${z.colorVar} 42%, transparent);background:color-mix(in srgb, ${z.colorVar} 5%, var(--card));">
+          <div class="zone-header" style="border-bottom-color:color-mix(in srgb, ${z.colorVar} 20%, transparent)">
+            <div class="zone-title-wrap">
+              ${z.isAppWindow ? `<div class="window-dots"><span class="window-dot" style="background:color-mix(in srgb, var(--c1) 52%, transparent)"></span><span class="window-dot" style="background:color-mix(in srgb, var(--c1) 34%, transparent)"></span><span class="window-dot" style="background:color-mix(in srgb, var(--c1) 20%, transparent)"></span></div>` : ""}
+              <span class="zone-num ${z.tint}">${z.num}</span>
+              <span class="zone-title">${z.title}</span>
+            </div>
+            <span class="zone-sub">${z.sub}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function getActiveHighlightSet() {
+      if (state.activeWorkflowId) {
+        const wf = WORKFLOWS.find(w => w.id === state.activeWorkflowId);
+        return wf ? new Set(wf.path) : null;
+      }
+      if (state.activeAccountId) {
+        const set = new Set([state.activeAccountId, "core"]);
+        nodes.forEach(n => { if (n.accountTags && n.accountTags.includes(state.activeAccountId)) set.add(n.id); });
+        return set;
+      }
+      return null;
+    }
+
+    function renderNodes() {
+      const activeSet = getActiveHighlightSet();
+      const activeWf = state.activeWorkflowId ? WORKFLOWS.find(w => w.id === state.activeWorkflowId) : null;
+
+      nodesLayer.innerHTML = nodes.map(n => {
+        const zColor = getZoneColor(n.zone);
+        const zTint = getZoneTint(n.zone);
+        const isSelected = state.selectedId === n.id;
+        const wfStep = activeWf ? activeWf.path.indexOf(n.id) + 1 : 0;
+        const isDimmed = activeSet && !activeSet.has(n.id);
+        const hasPolish = state.showPolish && n.reviewNote;
+
+        const styleExtra = n.kind === "core"
+          ? `border-color:var(--primary);background:color-mix(in srgb, var(--primary) 10%, var(--card));`
+          : (n.kind === "hub"
+            ? `border-color:color-mix(in srgb, ${zColor} 45%, var(--border));background:color-mix(in srgb, ${zColor} 10%, var(--card));`
+            : `border-color:color-mix(in srgb, ${zColor} 38%, var(--border));`);
+
+        return `
+          <div class="canvas-node ${isSelected ? 'is-selected' : ''} ${wfStep > 0 ? 'is-workflow-active' : ''} ${isDimmed ? 'is-dimmed' : ''}"
+            data-node-id="${n.id}" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;min-height:${n.h}px;${styleExtra}">
+            ${wfStep > 0 ? `<div class="step-bubble">${wfStep}</div>` : ""}
+            ${hasPolish ? `<div class="polish-tag tint-warn">Polish</div>` : ""}
+            <div class="node-inner">
+              <div class="node-head">
+                <div class="node-icon ${zTint}">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ICONS[n.icon] || ICONS.star}</svg>
+                </div>
+                <div class="node-titles">
+                  <div class="node-name">${n.name}</div>
+                  <div class="node-sub">${n.aka || n.badge}</div>
+                </div>
+              </div>
+              <p class="node-desc">${n.shortDesc}</p>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      nodes.forEach(n => {
+        const el = nodesLayer.querySelector(`[data-node-id="${n.id}"]`);
+        if (el) n.h = el.offsetHeight;
+      });
+
+      attachNodeInteractions();
+      renderStrings();
+      renderMinimapStatic();
+    }
+
+    function renderStrings() {
+      const map = nodeMap();
+      const focusId = state.hoveredId || state.selectedId;
+      const activeSet = getActiveHighlightSet();
+      const activeWf = state.activeWorkflowId ? WORKFLOWS.find(w => w.id === state.activeWorkflowId) : null;
+
+      svgPrimary.innerHTML = PRIMARY_EDGES.map(e => {
+        const a = map[e.from], b = map[e.to];
+        if (!a || !b) return "";
+        const c = makeCurvePath(a, b, 0);
+        const touches = focusId && (e.from === focusId || e.to === focusId);
+        let op = 0.54;
+        if (activeSet) op = (activeSet.has(e.from) && activeSet.has(e.to)) ? 0.78 : 0.14;
+        else if (focusId) op = touches ? 0.96 : 0.24;
+        const w = touches ? e.weight + 1.4 : e.weight;
+        return `<g>
+          <path d="${c.d}" fill="none" stroke="${e.color}" stroke-width="${w}" stroke-linecap="round" opacity="${op}" ${e.dashed ? 'stroke-dasharray="6 5"' : ''} />
+          <circle cx="${c.ax}" cy="${c.ay}" r="4" fill="${e.color}" opacity="${op}" />
+          <circle cx="${c.bx}" cy="${c.by}" r="4" fill="${e.color}" opacity="${op}" />
+        </g>`;
+      }).join("");
+
+      if (!state.showHandoffs && !focusId) {
+        svgHandoff.innerHTML = "";
+      } else {
+        svgHandoff.innerHTML = HANDOFF_EDGES.map(e => {
+          const a = map[e.from], b = map[e.to];
+          if (!a || !b) return "";
+          const touches = focusId && (e.from === focusId || e.to === focusId);
+          if (!state.showHandoffs && !touches) return "";
+          const c = makeCurvePath(a, b, -26);
+          let op = 0.36;
+          if (activeWf) op = 0.10;
+          else if (touches) op = 0.94;
+          else if (focusId) op = 0.12;
+          const col = touches ? "var(--primary)" : "var(--muted)";
+          const pill = touches ? `<g transform="translate(${c.mx},${c.my})"><rect x="-72" y="-12" width="144" height="24" rx="12" fill="var(--card)" stroke="var(--primary)" stroke-width="1.3"/><text x="0" y="4" text-anchor="middle" font-size="12" font-weight="600" fill="var(--fg)">${e.label}</text></g>` : "";
+          return `<g><path d="${c.d}" fill="none" stroke="${col}" stroke-width="${touches ? 2.4 : 1.5}" stroke-dasharray="4 5" opacity="${op}" marker-end="${touches ? 'url(#arrow-workflow)' : 'url(#arrow-handoff)'}" />${pill}</g>`;
+        }).join("");
+      }
+
+      if (activeWf) {
+        const segs = [];
+        for (let i = 0; i < activeWf.path.length - 1; i++) {
+          const a = map[activeWf.path[i]], b = map[activeWf.path[i + 1]];
+          if (!a || !b) continue;
+          const c = makeCurvePath(a, b, -34);
+          segs.push(`<g>
+            <path d="${c.d}" fill="none" stroke="var(--primary)" stroke-width="7" opacity="0.16" stroke-linecap="round" />
+            <path d="${c.d}" fill="none" stroke="var(--primary)" stroke-width="3.2" class="workflow-string" stroke-linecap="round" marker-end="url(#arrow-workflow)" />
+            <circle cx="${c.ax}" cy="${c.ay}" r="5" fill="var(--primary)" />
+            <circle cx="${c.bx}" cy="${c.by}" r="5" fill="var(--primary)" />
+            <g transform="translate(${c.mx},${c.my})">
+              <rect x="-32" y="-12" width="64" height="24" rx="12" fill="var(--primary)" />
+              <text x="0" y="4" text-anchor="middle" font-size="12" font-weight="700" fill="var(--primary-fg)">${i + 1} → ${i + 2}</text>
+            </g>
+          </g>`);
+        }
+        svgWorkflow.innerHTML = segs.join("");
+      } else {
+        svgWorkflow.innerHTML = "";
+      }
+    }
+
+    function attachNodeInteractions() {
+      nodesLayer.querySelectorAll(".canvas-node").forEach(el => {
+        const id = el.dataset.nodeId;
+        el.addEventListener("mouseenter", () => { state.hoveredId = id; renderStrings(); });
+        el.addEventListener("mouseleave", () => { if (state.hoveredId === id) { state.hoveredId = null; renderStrings(); } });
+        el.addEventListener("pointerdown", (e) => {
+          e.stopPropagation();
+          el.setPointerCapture(e.pointerId);
+          const node = nodes.find(n => n.id === id);
+          if (!node) return;
+          const sx = e.clientX, sy = e.clientY, nx = node.x, ny = node.y;
+          let moved = false;
+          function onMove(ev) {
+            if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) {
+              moved = true; el.classList.add("is-dragging");
+            }
+            if (moved) {
+              node.x = Math.max(20, Math.min(WORLD_W - node.w - 20, nx + (ev.clientX - sx) / cam.scale));
+              node.y = Math.max(20, Math.min(WORLD_H - node.h - 20, ny + (ev.clientY - sy) / cam.scale));
+              el.style.left = `${node.x}px`; el.style.top = `${node.y}px`;
+              renderStrings(); renderMinimapStatic();
+            }
+          }
+          function onUp(ev) {
+            el.releasePointerCapture(ev.pointerId);
+            el.classList.remove("is-dragging");
+            el.removeEventListener("pointermove", onMove);
+            el.removeEventListener("pointerup", onUp);
+            el.removeEventListener("pointercancel", onUp);
+            if (!moved) selectNode(id);
+          }
+          el.addEventListener("pointermove", onMove);
+          el.addEventListener("pointerup", onUp);
+          el.addEventListener("pointercancel", onUp);
+        });
+      });
+    }
+
+    function getConnectedNeighbors(id) {
+      const m = new Map();
+      PRIMARY_EDGES.forEach(e => {
+        if (e.from === id) m.set(e.to, "Part of cluster");
+        if (e.to === id) m.set(e.from, "Parent hub");
+      });
+      HANDOFF_EDGES.forEach(e => {
+        if (e.from === id) m.set(e.to, e.label);
+        if (e.to === id) m.set(e.from, e.label);
+      });
+      return Array.from(m.entries()).map(([nid, rel]) => ({ node: nodes.find(n => n.id === nid), rel })).filter(x => x.node);
+    }
+
+    function selectNode(id, shouldFocus = false) {
+      state.selectedId = id;
+      const n = nodes.find(item => item.id === id);
+      if (!n) return;
+      if (n.kind === "account") {
+        state.activeWorkflowId = null;
+        state.activeAccountId = state.activeAccountId === id ? null : id;
+        updateWorkflowUI();
+      } else if (state.activeAccountId) {
+        state.activeAccountId = null;
+      }
+      renderNodes();
+      openInspector(n);
+      if (shouldFocus) focusNode(id, Math.max(cam.scale, 0.92));
+    }
+
+    function openInspector(n) {
+      const drawer = document.getElementById("inspector-drawer");
+      const badge = document.getElementById("insp-badge");
+      const body = document.getElementById("insp-body");
+      const zTint = getZoneTint(n.zone);
+      const zone = ZONES.find(z => z.id === n.zone);
+
+      badge.className = `draft-pill ${zTint}`;
+      badge.textContent = zone ? `${zone.num} · ${zone.title}` : n.badge;
+
+      const neighbors = getConnectedNeighbors(n.id);
+      const relatedWfs = WORKFLOWS.filter(w => w.path.includes(n.id));
+
+      body.innerHTML = `
+        <div>
+          <h2 style="font-size:17px;font-weight:700;margin:0">${n.name}</h2>
+          ${n.aka ? `<div style="font-size:12px;color:var(--muted);margin-top:2px">${n.aka}</div>` : ""}
+          <div style="font-size:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--link);margin-top:4px;word-break:break-word">${n.where}</div>
+        </div>
+        <div>
+          <div class="insp-label">What It Does</div>
+          <p style="margin:0;line-height:1.5">${n.whatItDoes}</p>
+        </div>
+        <div class="insp-box">
+          <div style="font-size:12px;font-weight:700;color:var(--primary);margin-bottom:4px">Berkeley Student Use Case</div>
+          <p style="margin:0;line-height:1.5">${n.berkeleyUse}</p>
+        </div>
+        <div>
+          <div class="insp-label">Access</div>
+          <div style="padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--card-border);font-size:12px">${n.access}</div>
+        </div>
+        ${n.reviewNote ? `
+          <div class="tint-warn" style="padding:11px;border-radius:12px;border:1px solid color-mix(in srgb, var(--warning) 45%, transparent)">
+            <div style="font-size:12px;font-weight:700;color:var(--warning);margin-bottom:4px">Flagged for Google Team Polish</div>
+            <div style="font-size:12px;color:var(--fg);line-height:1.45">${n.reviewNote}</div>
+          </div>
+        ` : ""}
+        ${neighbors.length ? `
+          <div>
+            <div class="insp-label">Follow Strings To (${neighbors.length})</div>
+            <div class="chip-wrap">
+              ${neighbors.map(nb => `<button type="button" class="chip-btn" data-fly="${nb.node.id}">${nb.node.name} <span style="color:var(--muted)">· ${nb.rel}</span></button>`).join("")}
+            </div>
+          </div>
+        ` : ""}
+        ${relatedWfs.length ? `
+          <div style="padding-top:10px;border-top:1px solid var(--card-border)">
+            <div class="insp-label">Used In Workflows</div>
+            <div class="chip-wrap">
+              ${relatedWfs.map(w => `<button type="button" class="chip-btn tint-primary" style="font-weight:600" data-wf="${w.id}">Trace: ${w.label}</button>`).join("")}
+            </div>
+          </div>
+        ` : ""}
+      `;
+
+      drawer.classList.add("open");
+      body.querySelectorAll("[data-fly]").forEach(b => b.addEventListener("click", () => selectNode(b.dataset.fly, true)));
+      body.querySelectorAll("[data-wf]").forEach(b => b.addEventListener("click", () => activateWorkflow(b.dataset.wf)));
+    }
+
+    function closeInspector() {
+      document.getElementById("inspector-drawer").classList.remove("open");
+      state.selectedId = null;
+      state.activeAccountId = null;
+      renderNodes();
+    }
+
+    function renderWorkflowPills() {
+      const wrap = document.getElementById("workflow-pills");
+      wrap.innerHTML = WORKFLOWS.map(wf => `
+        <button type="button" data-wf-id="${wf.id}" class="wf-pill hud-glass ${state.activeWorkflowId === wf.id ? 'active' : ''}">${wf.label}</button>
+      `).join("");
+      wrap.querySelectorAll("[data-wf-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (state.activeWorkflowId === btn.dataset.wfId) clearWorkflow();
+          else activateWorkflow(btn.dataset.wfId);
+        });
+      });
+    }
+
+    function updateWorkflowUI() {
+      renderWorkflowPills();
+      const toast = document.getElementById("workflow-toast");
+      const clearBtn = document.getElementById("clear-workflow-btn");
+      if (state.activeWorkflowId) {
+        const wf = WORKFLOWS.find(w => w.id === state.activeWorkflowId);
+        toast.classList.add("show");
+        clearBtn.style.display = "inline-block";
+        document.getElementById("wf-toast-title").textContent = `${wf.title} (${wf.path.length} connected steps)`;
+        document.getElementById("wf-toast-sub").textContent = wf.sub;
+        const idx = state.workflowWalkIdx % wf.path.length;
+        const nextNode = nodes.find(n => n.id === wf.path[idx]);
+        document.getElementById("wf-next-step-btn").textContent = `Step ${idx + 1}: ${nextNode ? nextNode.name : 'Next'} →`;
+      } else {
+        toast.classList.remove("show");
+        clearBtn.style.display = "none";
+      }
+    }
+
+    function activateWorkflow(id) {
+      state.activeWorkflowId = id;
+      state.activeAccountId = null;
+      state.workflowWalkIdx = 0;
+      const wf = WORKFLOWS.find(w => w.id === id);
+      updateWorkflowUI();
+      renderNodes();
+      if (wf) fitWorkflow(wf);
+    }
+
+    function clearWorkflow() {
+      state.activeWorkflowId = null;
+      updateWorkflowUI();
+      renderNodes();
+      fitAll(true);
+    }
+
+    function renderClusterNav() {
+      const nav = document.getElementById("cluster-nav");
+      const items = [{ id: "all", label: "Overview" }, ...ZONES.map(z => ({ id: z.id, label: `${z.num} ${z.title.split(' ')[0]}` }))];
+      nav.innerHTML = items.map(it => `<button type="button" class="text-btn" data-jump="${it.id}">${it.label}</button>`).join("");
+      nav.querySelectorAll("[data-jump]").forEach(b => b.addEventListener("click", () => b.dataset.jump === "all" ? fitAll(true) : focusZone(b.dataset.jump)));
+    }
+
+    function renderMinimapStatic() {
+      const mz = document.getElementById("minimap-zones");
+      const ms = document.getElementById("minimap-strings");
+      const md = document.getElementById("minimap-dots");
+      if (!mz) return;
+      mz.innerHTML = ZONES.map(z => `<rect x="${z.x}" y="${z.y}" width="${z.w}" height="${z.h}" rx="40" fill="color-mix(in srgb, ${z.colorVar} 16%, transparent)" stroke="${z.colorVar}" stroke-width="14" opacity="0.7" />`).join("");
+      const map = nodeMap();
+      ms.innerHTML = PRIMARY_EDGES.map(e => {
+        const a = map[e.from], b = map[e.to];
+        return a && b ? `<line x1="${a.x + a.w/2}" y1="${a.y + a.h/2}" x2="${b.x + b.w/2}" y2="${b.y + b.h/2}" stroke="${e.color}" stroke-width="12" opacity="0.45" />` : "";
+      }).join("");
+      md.innerHTML = nodes.map(n => `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="20" fill="${getZoneColor(n.zone)}" opacity="${state.selectedId === n.id ? '1' : '0.78'}" />`).join("");
+    }
+
+    function updateMinimapViewport() {
+      const rect = document.getElementById("minimap-viewport");
+      if (!rect) return;
+      rect.setAttribute("x", -cam.x / cam.scale);
+      rect.setAttribute("y", -cam.y / cam.scale);
+      rect.setAttribute("width", viewport.clientWidth / cam.scale);
+      rect.setAttribute("height", viewport.clientHeight / cam.scale);
+    }
+
+    const minimapSvg = document.getElementById("minimap-svg");
+    let mmDrag = false;
+    function panFromMM(e) {
+      const r = minimapSvg.getBoundingClientRect();
+      cam.x = viewport.clientWidth / 2 - (((e.clientX - r.left) / r.width) * WORLD_W) * cam.scale;
+      cam.y = viewport.clientHeight / 2 - (((e.clientY - r.top) / r.height) * WORLD_H) * cam.scale;
+      applyCamera();
+    }
+    minimapSvg.addEventListener("pointerdown", e => { e.stopPropagation(); mmDrag = true; minimapSvg.setPointerCapture(e.pointerId); panFromMM(e); });
+    minimapSvg.addEventListener("pointermove", e => { if (mmDrag) panFromMM(e); });
+    minimapSvg.addEventListener("pointerup", () => { mmDrag = false; });
+
+    // Pan & Zoom
+    let pointers = new Map(), panStart = null, lastPinch = null;
+    viewport.addEventListener("pointerdown", e => {
+      if (e.target.closest(".canvas-node")) return;
+      if (animFrame) cancelAnimationFrame(animFrame);
+      viewport.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) {
+        viewport.classList.add("is-panning");
+        panStart = { x: e.clientX - cam.x, y: e.clientY - cam.y };
+      } else if (pointers.size === 2) {
+        const pts = Array.from(pointers.values());
+        lastPinch = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      }
+    });
+    viewport.addEventListener("pointermove", e => {
+      if (!pointers.has(e.pointerId)) return;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1 && panStart) {
+        cam.x = e.clientX - panStart.x; cam.y = e.clientY - panStart.y; applyCamera();
+      } else if (pointers.size === 2) {
+        const pts = Array.from(pointers.values());
+        const d = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        if (lastPinch && d > 0) zoomAtPoint(d / lastPinch, (pts[0].x + pts[1].x) / 2, (pts[0].y + pts[1].y) / 2);
+        lastPinch = d;
+      }
+    });
+    function endPtr(e) {
+      pointers.delete(e.pointerId);
+      if (pointers.size === 0) { viewport.classList.remove("is-panning"); panStart = null; lastPinch = null; }
+    }
+    viewport.addEventListener("pointerup", endPtr);
+    viewport.addEventListener("pointercancel", endPtr);
+
+    viewport.addEventListener("wheel", e => {
+      e.preventDefault();
+      if (animFrame) cancelAnimationFrame(animFrame);
+      if (e.ctrlKey || e.metaKey) zoomAtPoint(Math.exp(-e.deltaY * 0.008), e.clientX, e.clientY);
+      else { cam.x -= e.deltaX; cam.y -= e.deltaY; applyCamera(); }
+    }, { passive: false });
+
+    // Toolbar
+    document.getElementById("zoom-in-btn").addEventListener("click", () => zoomAtPoint(1.22, viewport.clientWidth / 2, viewport.clientHeight / 2));
+    document.getElementById("zoom-out-btn").addEventListener("click", () => zoomAtPoint(0.82, viewport.clientWidth / 2, viewport.clientHeight / 2));
+    document.getElementById("fit-btn").addEventListener("click", () => fitAll(true));
+    document.getElementById("reset-layout-btn").addEventListener("click", () => { nodes = INITIAL_NODES.map(n => ({ ...n })); renderNodes(); fitAll(true); });
+
+    document.getElementById("toggle-handoffs-btn").addEventListener("click", () => {
+      state.showHandoffs = !state.showHandoffs;
+      document.getElementById("handoffs-dot").style.opacity = state.showHandoffs ? "1" : "0.25";
+      renderStrings();
+    });
+
+    document.getElementById("toggle-polish-btn").addEventListener("click", () => {
+      state.showPolish = !state.showPolish;
+      const btn = document.getElementById("toggle-polish-btn");
+      const banner = document.getElementById("polish-banner");
+      if (state.showPolish) { btn.classList.add("tint-warn"); banner.classList.add("show"); }
+      else { btn.classList.remove("tint-warn"); banner.classList.remove("show"); }
+      renderNodes();
+    });
+    document.getElementById("close-polish-banner").addEventListener("click", () => document.getElementById("polish-banner").classList.remove("show"));
+
+    document.getElementById("theme-btn").addEventListener("click", () => {
+      const root = document.documentElement;
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      document.getElementById("theme-label").textContent = next === "dark" ? "Light" : "Dark";
+    });
+
+    document.getElementById("clear-workflow-btn").addEventListener("click", clearWorkflow);
+    document.getElementById("wf-next-step-btn").addEventListener("click", () => {
+      const wf = WORKFLOWS.find(w => w.id === state.activeWorkflowId);
+      if (!wf) return;
+      const idx = state.workflowWalkIdx % wf.path.length;
+      const targetId = wf.path[idx];
+      state.workflowWalkIdx = (idx + 1) % wf.path.length;
+      updateWorkflowUI();
+      selectNode(targetId, true);
+    });
+    document.getElementById("insp-close-btn").addEventListener("click", closeInspector);
+    document.getElementById("insp-center-btn").addEventListener("click", () => { if (state.selectedId) focusNode(state.selectedId, 1.0); });
+    window.addEventListener("keydown", e => { if (e.key === "Escape") closeInspector(); });
+    window.addEventListener("resize", updateMinimapViewport);
+
+    renderZones();
+    renderClusterNav();
+    renderWorkflowPills();
+    renderNodes();
+    fitAll(false);
+  </script>
+</body>
+</html>
