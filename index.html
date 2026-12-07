@@ -392,6 +392,16 @@
     <div style="color:var(--fg)">
       <strong>Goal:</strong> Help Berkeley students see everything around Gemini beyond the chat box. Cards tagged <strong>Polish</strong> flag places where Google's team can confirm exact <code>@berkeley.edu</code> vs. Student AI Pro tiers, current branding/links, and add official visuals so we can share it unofficially on campus.
     </div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+      <a href="https://github.com/charchikasinha/gemini-berkeley-map/issues/new?title=Map%20Polish%20Suggestion" target="_blank" rel="noopener noreferrer"
+        style="font-size:12px;font-weight:650;padding:5px 10px;border-radius:9px;background:var(--card);color:var(--fg);border:1px solid color-mix(in srgb, var(--warning) 55%, transparent);text-decoration:none">
+        Suggest an Edit (GitHub) ↗
+      </a>
+      <a href="https://github.com/charchikasinha/gemini-berkeley-map" target="_blank" rel="noopener noreferrer"
+        style="font-size:12px;font-weight:600;padding:5px 10px;border-radius:9px;background:transparent;color:var(--fg);border:1px solid color-mix(in srgb, var(--warning) 40%, transparent);text-decoration:none">
+        View Repo / Grab index.html ↗
+      </a>
+    </div>
   </div>
 
   <!-- ACTIVE WORKFLOW TOAST -->
@@ -954,6 +964,12 @@
           <div class="tint-warn" style="padding:11px;border-radius:12px;border:1px solid color-mix(in srgb, var(--warning) 45%, transparent)">
             <div style="font-size:12px;font-weight:700;color:var(--warning);margin-bottom:4px">Flagged for Google Team Polish</div>
             <div style="font-size:12px;color:var(--fg);line-height:1.45">${n.reviewNote}</div>
+            <div style="margin-top:8px">
+              <a href="https://github.com/charchikasinha/gemini-berkeley-map/issues/new?title=${encodeURIComponent('Polish: ' + n.name)}" target="_blank" rel="noopener noreferrer"
+                style="font-size:12px;font-weight:650;color:var(--link);text-decoration:underline">
+                Suggest edit for ${n.name} on GitHub ↗
+              </a>
+            </div>
           </div>
         ` : ""}
         ${neighbors.length ? `
